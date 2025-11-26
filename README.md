@@ -24,6 +24,7 @@ terraform import aws_security_group.four sg-abcd1234
 4. Support for `for_each` in `import` (1.7)
 5. `removed` block (1.7)
 6. `import` block with `identity` attribute (1.12)
+7. Bulk import with `list` blocks (1.14)
 
 Still missing:
 
@@ -256,6 +257,41 @@ resource "aws_s3_bucket" "buckets" {
   for_each = local.buckets
   ...
 }
+```
+
+### Importing resources in bulk
+
+To bulk-import unmanaged resources, we can leverage the recently introduced `list` block. It has to be defined in a special file (or files) with the `tfquery.hcl` extension.
+
+```hcl
+list "aws_instance" "selected" {
+  provider         = aws
+  include_resource = false
+  limit            = 20 # 100 is the default
+  config {
+    include_auto_scaled = true
+    filter {
+      name   = "tag:Name"
+      values = ["my-prefix-*"]
+    }
+    filter {
+      name   = "instance-state-name"
+      values = ["running"]
+    }
+  }
+}
+```
+
+We can retrieve and display the matching resources with:
+
+```
+terraform query
+```
+
+To generate corresponding `resource` and `import` blocks, we need to specify the output file:
+
+```
+terraform query -generate-config-out=generated.tf
 ```
 
 ### Removing resources from state
